@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Torre de Controle | Onboarding Operacional</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --verde: #28A745;
+      --vermelho: #DC3545;
+      --laranja: #FD7E14;
+      --azul: #0D6EFD;
+      --cinza-card: #343A40;
+      --bg-dark: #1E2226;
+      --border-dark: #495057;
+    }
+    body {
+      background-color: var(--bg-dark);
+      color: #F8F9FA;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .kpi-card {
+      background-color: var(--cinza-card);
+      border: 1px solid var(--border-dark);
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .kpi-card:hover {
+      transform: translateY(-2px);
+      border-color: #6C757D;
+    }
+    .badge-ok { background-color: rgba(40, 167, 69, 0.2); color: #4ADE80; border: 1px solid #28A745; }
+    .badge-desvio { background-color: rgba(220, 53, 69, 0.2); color: #F87171; border: 1px solid #DC3545; }
+    .badge-noke { background-color: rgba(253, 126, 20, 0.22); color: #FDBA74; border: 1px solid #FD7E14; }
+    .badge-nokge { background-color: rgba(139, 0, 0, 0.45); color: #FCA5A5; border: 1px solid #991B1B; }
+    .badge-naoiniciou { background-color: rgba(13, 110, 253, 0.22); color: #60A5FA; border: 1px solid #0D6EFD; }
+    .row-selected {
+      background-color: rgba(13, 110, 253, 0.18) !important;
+      outline: 1px solid #0D6EFD;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #1E2226; }
+    ::-webkit-scrollbar-thumb { background: #495057; border-radius: 3px; }
+  </style>
+</head>
+<body class="min-h-screen p-4 lg:p-6">
+
+  <!-- HEADER -->
+  <header class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-4 mb-5 border-b border-gray-700">
+    <div>
+      <div class="flex items-center gap-2.5">
+        <span class="inline-block w-3 h-3 rounded-full bg-emerald-500 animate-pulse"></span>
+        <h1 class="text-xl lg:text-2xl font-bold tracking-tight text-white">TORRE DE CONTROLE — ONBOARDING OPERACIONAL</h1>
+      </div>
+      <p class="text-xs text-gray-400 mt-1">Monitoramento de Rotas Gradativas (Regra: 3 dias úteis + 5 dias consecutivos) &amp; Controle de Jornada (&le; 10h)</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <button id="btnResetSelection" onclick="clearSelection()" class="hidden px-3 py-1.5 text-xs font-medium rounded bg-blue-600 hover:bg-blue-500 text-white transition">
+        Limpar Seleção Individual
+      </button>
+      <button onclick="resetAllFilters()" class="px-3 py-1.5 text-xs font-medium rounded bg-gray-700 hover:bg-gray-600 text-gray-200 border border-gray-600 transition">
+        Resetar Filtros
+      </button>
+    </div>
+  </header>
+
+  <!-- FILTROS -->
+  <section class="bg-[#282C31] border border-gray-700 rounded-lg p-3.5 mb-5">
+    <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+      <div>
+        <label class="block text-[11px] uppercase tracking-wider text-gray-400 mb-1">Nome</label>
+        <input id="fNome" type="text" placeholder="Buscar nome..." oninput="applyFilters()" class="w-full bg-[#1E2226] border border-gray-600 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500" />
+      </div>
+      <div>
+        <label class="block text-[11px] uppercase tracking-wider text-gray-400 mb-1">CPF</label>
+        <input id="fCpf" type="text" placeholder="Somente números..." oninput="applyFilters()" class="w-full bg-[#1E2226] border border-gray-600 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500" />
+      </div>
+      <div>
+        <label class="block text-[11px] uppercase tracking-wider text-gray-400 mb-1">Data Inicial</label>
+        <select id="fAdmissao" onchange="applyFilters()" class="w-full bg-[#1E2226] border border-gray-600 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500">
+          <option value="">Todas</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-[11px] uppercase tracking-wider text-gray-400 mb-1">Mês Rota</label>
+        <select id="fMes" onchange="applyFilters()" class="w-full bg-[#1E2226] border border-gray-600 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500">
+          <option value="">Todos</option>
+          <option value="2026-11">Novembro/2026</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-[11px] uppercase tracking-wider text-gray-400 mb-1">Status da Trilha</label>
+        <select id="fStatusTrilha" onchange="applyFilters()" class="w-full bg-[#1E2226] border border-gray-600 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500">
+          <option value="">Todos</option>
+          <option value="Concluiu">✅ Concluiu</option>
+          <option value="Desvio">❌ Desvio</option>
+          <option value="Não Iniciou">🔄 Não Iniciou</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-[11px] uppercase tracking-wider text-gray-400 mb-1">Status da Jornada</label>
+        <select id="fStatusJornada" onchange="applyFilters()" class="w-full bg-[#1E2226] border border-gray-600 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500">
+          <option value="">Todos</option>
+          <option value="COM_EXCESSO">Com Excesso (&gt;10h)</option>
+          <option value="SEM_EXCESSO">Sem Excesso (&le;10h)</option>
+          <option value="NOK_GE">Com NOK G/E</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-[11px] uppercase tracking-wider text-gray-400 mb-1">Classificação RoadShow</label>
+        <select id="fRoadshow" onchange="applyFilters()" class="w-full bg-[#1E2226] border border-gray-600 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500">
+          <option value="">Todas</option>
+          <option value="Rota Gradativa">Rota Gradativa</option>
+          <option value="Padrao">Padrão</option>
+          <option value="Recarga">Recarga</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <!-- LINHA 1: CARDS EXECUTIVOS -->
+  <section class="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-3 mb-5" id="kpiContainer"></section>
+
+  <!-- LINHA 2: TABELA PRINCIPAL + PAINEL LATERAL DE DETALHAMENTO -->
+  <section class="grid grid-cols-1 xl:grid-cols-12 gap-4 mb-5">
+    <!-- Tabela Principal (8 colunas) -->
+    <div class="xl:col-span-8 bg-[#282C31] border border-gray-700 rounded-lg overflow-hidden flex flex-col">
+      <div class="px-4 py-3 border-b border-gray-700 flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-semibold text-white">ACOMPANHAMENTO DA TRILHA GRADATIVA (5 DIAS)</h2>
+          <p class="text-[11px] text-gray-400">Clique em um colaborador para filtrar os indicadores e abrir o histórico de rotas</p>
+        </div>
+        <div class="flex flex-wrap gap-2 text-[10px]">
+          <span class="px-2 py-0.5 rounded badge-ok">✅ OK</span>
+          <span class="px-2 py-0.5 rounded badge-desvio">❌ Desvio</span>
+          <span class="px-2 py-0.5 rounded badge-noke">NOK E (&gt;10h)</span>
+          <span class="px-2 py-0.5 rounded badge-nokge">NOK G/E</span>
+          <span class="px-2 py-0.5 rounded badge-naoiniciou">🔄 Não Iniciou</span>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-[#343A40] text-gray-300 uppercase text-[11px] border-b border-gray-700">
+              <th class="py-2.5 px-3">Colaborador</th>
+              <th class="py-2.5 px-2 text-center">Admissão</th>
+              <th class="py-2.5 px-2 text-center">Dia 1</th>
+              <th class="py-2.5 px-2 text-center">Dia 2</th>
+              <th class="py-2.5 px-2 text-center">Dia 3</th>
+              <th class="py-2.5 px-2 text-center">Dia 4</th>
+              <th class="py-2.5 px-2 text-center">Dia 5</th>
+              <th class="py-2.5 px-3 text-center">Status</th>
+            </tr>
+          </thead>
+          <tbody id="mainTableBody" class="divide-y divide-gray-700/70"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Painel Lateral de Detalhamento (4 colunas) -->
+    <div class="xl:col-span-4 bg-[#282C31] border border-gray-700 rounded-lg p-4 flex flex-col justify-between" id="detailPanel">
+      <div>
+        <div class="flex items-center justify-between pb-2.5 mb-3 border-b border-gray-700">
+          <h2 class="text-sm font-semibold text-white">DETALHAMENTO DO COLABORADOR</h2>
+          <span id="detailBadge" class="text-[11px] px-2 py-0.5 rounded font-medium bg-gray-700 text-gray-300">Visão Geral</span>
+        </div>
+        <div id="detailContent" class="space-y-3 text-xs"></div>
+      </div>
+      <div class="mt-4 pt-3 border-t border-gray-700 text-[11px] text-gray-400">
+        Regra operacional: 3 dias úteis (Seg–Sáb) após admissão + 5 dias consecutivos em <strong>Rota Gradativa</strong> com jornada &le; 10h00.
+      </div>
+    </div>
+  </section>
+
+  <!-- HISTÓRICO DE ROTAS -->
+  <section class="bg-[#282C31] border border-gray-700 rounded-lg overflow-hidden mb-5">
+    <div class="px-4 py-3 border-b border-gray-700 flex items-center justify-between">
+      <div>
+        <h2 class="text-sm font-semibold text-white" id="historyTitle">HISTÓRICO DETALHADO DE ROTAS</h2>
+        <p class="text-[11px] text-gray-400">Todas as viagens vinculadas ao CPF (Motorista, Ajudante 1 ou Ajudante 2)</p>
+      </div>
+      <span id="historyCount" class="text-xs font-mono bg-[#343A40] px-2.5 py-1 rounded border border-gray-600 text-gray-200">0 rotas</span>
+    </div>
+    <div class="overflow-x-auto max-h-72">
+      <table class="w-full text-left border-collapse text-xs">
+        <thead class="sticky top-0 bg-[#343A40] text-gray-300 uppercase text-[11px] border-b border-gray-700">
+          <tr>
+            <th class="py-2 px-3">Data</th>
+            <th class="py-2 px-3">Colaborador</th>
+            <th class="py-2 px-2">Função</th>
+            <th class="py-2 px-2">Placa</th>
+            <th class="py-2 px-2">Mapa</th>
+            <th class="py-2 px-2">Hora Saída</th>
+            <th class="py-2 px-2">Hora Entrada</th>
+            <th class="py-2 px-2 text-right">Tempo em Rota</th>
+            <th class="py-2 px-3">RoadShow</th>
+            <th class="py-2 px-3 text-center">Resultado</th>
+          </tr>
+        </thead>
+        <tbody id="historyTableBody" class="divide-y divide-gray-700/70"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- GRÁFICOS -->
+  <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <div class="bg-[#282C31] border border-gray-700 rounded-lg p-4">
+      <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-300 mb-3">Status das Gradativas</h3>
+      <div class="h-56 flex items-center justify-center">
+        <canvas id="chartDonut"></canvas>
+      </div>
+    </div>
+    <div class="bg-[#282C31] border border-gray-700 rounded-lg p-4">
+      <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-300 mb-3">Excesso de Jornada (&gt;10h) — Top 10</h3>
+      <div class="h-56">
+        <canvas id="chartBar"></canvas>
+      </div>
+    </div>
+    <div class="bg-[#282C31] border border-gray-700 rounded-lg p-4">
+      <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-300 mb-3">Evolução dos Novatos por Período</h3>
+      <div class="h-56">
+        <canvas id="chartLine"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    // DADOS REAIS EXTRAÍDOS DE Gestão de Gradativas.xlsx E 2artq0111_0926_00001 Novembro.csv
+    const EMPLOYEES = [
+      { matricula: "18007831", nome: "SANDERSON IAGO LOPES DE JESUS CARDOSO", codPromax: 211, cpf: "09074734901", inicio: "2026-10-26" },
+      { matricula: "18007828", nome: "RONILDO DA SILVA COSTA", codPromax: 212, cpf: "70388381213", inicio: "2026-10-26" },
+      { matricula: "18007835", nome: "THIAGO CLAUSO DOS REIS COSTA", codPromax: 213, cpf: "02998832210", inicio: "2026-11-09" },
+      { matricula: "18007836", nome: "BRUNO PEREIRA DE JESUS MACHADO", codPromax: 214, cpf: "06270607574", inicio: "2026-11-09" },
+      { matricula: "18007839", nome: "REGINALDO RODRIGUES DOS SANTOS", codPromax: 215, cpf: "02706614250", inicio: "2026-11-13" },
+      { matricula: "18007842", nome: "LUAN SOARES DE AVELAR", codPromax: 216, cpf: "12508164402", inicio: "2026-11-23" },
+      { matricula: "18007844", nome: "MAIRON GIOVANI CANTUARIA DAMASCENO", codPromax: 217, cpf: "06116174558", inicio: "2026-11-24" },
+      { matricula: "18007841", nome: "RUAN BRAGA FERREIRA", codPromax: null, cpf: "04906940200", inicio: "2026-11-23" },
+      { matricula: "18007840", nome: "KLEBER DOS SANTOS COSTA", codPromax: null, cpf: "70837341272", inicio: "2026-11-13" }
+    ];
+
+    const ROUTES = [
+      { data: "2026-11-03", placa: "RXT2E55", mapa: "354303", hrSai: "03/11/2026 07:43", hrEntr: "03/11/2026 17:46", duracaoMin: 603, cpfMot: "43808085215", cpfAj1: "01489344209", cpfAj2: "09074734901", roadshow: "Rota Gradativa" },
+      { data: "2026-11-03", placa: "RYB5C77", mapa: "354299", hrSai: "03/11/2026 12:04", hrEntr: "03/11/2026 13:14", duracaoMin: 70, cpfMot: "05537486539", cpfAj1: "02899408267", cpfAj2: "70388381213", roadshow: "Rota Gradativa" },
+      { data: "2026-11-04", placa: "RYB5C77", mapa: "354356", hrSai: "04/11/2026 07:24", hrEntr: "04/11/2026 13:13", duracaoMin: 349, cpfMot: "05537486539", cpfAj1: "02899408267", cpfAj2: "70388381213", roadshow: "Rota Gradativa" },
+      { data: "2026-11-04", placa: "CRY4I06", mapa: "354359", hrSai: "04/11/2026 07:28", hrEntr: "04/11/2026 18:29", duracaoMin: 661, cpfMot: "02961638054", cpfAj1: "03711368069", cpfAj2: "09074734901", roadshow: "Padrao" },
+      { data: "2026-11-05", placa: "EKE4H76", mapa: "354393", hrSai: "05/11/2026 07:24", hrEntr: "05/11/2026 17:00", duracaoMin: 576, cpfMot: "02961638054", cpfAj1: "09074734901", cpfAj2: "", roadshow: "Padrao" },
+      { data: "2026-11-05", placa: "RYB5C77", mapa: "354390", hrSai: "05/11/2026 07:25", hrEntr: "05/11/2026 20:37", duracaoMin: 792, cpfMot: "00603055257", cpfAj1: "02899408267", cpfAj2: "70388381213", roadshow: "Rota Gradativa" },
+      { data: "2026-11-06", placa: "EJL1F66", mapa: "354462", hrSai: "06/11/2026 06:58", hrEntr: "06/11/2026 16:29", duracaoMin: 571, cpfMot: "01706927444", cpfAj1: "09074734901", cpfAj2: "", roadshow: "Padrao" },
+      { data: "2026-11-06", placa: "RYB5C77", mapa: "354454", hrSai: "06/11/2026 07:20", hrEntr: "06/11/2026 15:33", duracaoMin: 493, cpfMot: "05537486539", cpfAj1: "02899408267", cpfAj2: "70388381213", roadshow: "Padrao" },
+      { data: "2026-11-07", placa: "RYB5C77", mapa: "354512", hrSai: "07/11/2026 07:53", hrEntr: "07/11/2026 14:31", duracaoMin: 398, cpfMot: "05537486539", cpfAj1: "02899408267", cpfAj2: "70388381213", roadshow: "Rota Gradativa" },
+      { data: "2026-11-09", placa: "UFP8F26", mapa: "354486", hrSai: "09/11/2026 07:42", hrEntr: "09/11/2026 16:37", duracaoMin: 535, cpfMot: "08351639117", cpfAj1: "09074734901", cpfAj2: "52624081844", roadshow: "Rota Gradativa" },
+      { data: "2026-11-10", placa: "EJL1F66", mapa: "354579", hrSai: "10/11/2026 07:05", hrEntr: "10/11/2026 16:23", duracaoMin: 558, cpfMot: "03711368069", cpfAj1: "09074734901", cpfAj2: "", roadshow: "Padrao" },
+      { data: "2026-11-10", placa: "RYB5C77", mapa: "354592", hrSai: "10/11/2026 07:21", hrEntr: "10/11/2026 13:22", duracaoMin: 361, cpfMot: "05537486539", cpfAj1: "02899408267", cpfAj2: "70388381213", roadshow: "Rota Gradativa" },
+      { data: "2026-11-11", placa: "FNK8G41", mapa: "354630", hrSai: "11/11/2026 07:39", hrEntr: "11/11/2026 18:39", duracaoMin: 660, cpfMot: "03711368069", cpfAj1: "09074734901", cpfAj2: "", roadshow: "Padrao" },
+      { data: "2026-11-12", placa: "FRG5F86", mapa: "354684", hrSai: "12/11/2026 07:01", hrEntr: "12/11/2026 16:37", duracaoMin: 576, cpfMot: "95613811504", cpfAj1: "70388381213", cpfAj2: "", roadshow: "Padrao" },
+      { data: "2026-11-13", placa: "RYB5C77", mapa: "354718", hrSai: "13/11/2026 07:22", hrEntr: "13/11/2026 12:11", duracaoMin: 289, cpfMot: "05537486539", cpfAj1: "02899408267", cpfAj2: "02998832210", roadshow: "Rota Gradativa" },
+      { data: "2026-11-13", placa: "GDX6H46", mapa: "354742", hrSai: "13/11/2026 13:57", hrEntr: "13/11/2026 16:48", duracaoMin: 171, cpfMot: "03711368069", cpfAj1: "09074734901", cpfAj2: "", roadshow: "Padrao" },
+      { data: "2026-11-14", placa: "CRY4I06", mapa: "354763", hrSai: "14/11/2026 06:54", hrEntr: "14/11/2026 12:44", duracaoMin: 350, cpfMot: "03711368069", cpfAj1: "09074734901", cpfAj2: "", roadshow: "Rota Gradativa" },
+      { data: "2026-11-14", placa: "FFM8C61", mapa: "354767", hrSai: "14/11/2026 07:04", hrEntr: "14/11/2026 13:28", duracaoMin: 384, cpfMot: "03481259093", cpfAj1: "12287214755", cpfAj2: "06270607574", roadshow: "Padrao" },
+      { data: "2026-11-14", placa: "GDX6H46", mapa: "354760", hrSai: "14/11/2026 07:22", hrEntr: "14/11/2026 14:19", duracaoMin: 417, cpfMot: "71571540997", cpfAj1: "70388381213", cpfAj2: "", roadshow: "Padrao" },
+      { data: "2026-11-16", placa: "EJL1F66", mapa: "354801", hrSai: "16/11/2026 06:45", hrEntr: "16/11/2026 14:21", duracaoMin: 456, cpfMot: "03481259093", cpfAj1: "12287214755", cpfAj2: "06270607574", roadshow: "Padrao" },
+      { data: "2026-11-16", placa: "UFP8F26", mapa: "354795", hrSai: "16/11/2026 06:50", hrEntr: "16/11/2026 15:53", duracaoMin: 543, cpfMot: "03711368069", cpfAj1: "09074734901", cpfAj2: "", roadshow: "Padrao" },
+      { data: "2026-11-16", placa: "RYB5C77", mapa: "354798", hrSai: "16/11/2026 07:22", hrEntr: "16/11/2026 13:10", duracaoMin: 348, cpfMot: "05537486539", cpfAj1: "02899408267", cpfAj2: "02998832210", roadshow: "Padrao" },
+      { data: "2026-11-17", placa: "UFA4C49", mapa: "354831", hrSai: "17/11/2026 06:54", hrEntr: "17/11/2026 15:45", duracaoMin: 531, cpfMot: "95613811504", cpfAj1: "70388381213", cpfAj2: "", roadshow: "Padrao" },
+      { data: "2026-11-17", placa: "FFM8C61", mapa: "354849", hrSai: "17/11/2026 06:58", hrEntr: "17/11/2026 16:46", duracaoMin: 588, cpfMot: "03711368069", cpfAj1: "09074734901", cpfAj2: "", roadshow: "Padrao" },
+      { data: "2026-11-17", placa: "RYB5C77", mapa: "354841", hrSai: "17/11/2026 07:27", hrEntr: "17/11/2026 12:33", duracaoMin: 306, cpfMot: "05537486539", cpfAj1: "02899408267", cpfAj2: "02998832210", roadshow: "Rota Gradativa" },
+      { data: "2026-11-18", placa: "FFM8C61", mapa: "354908", hrSai: "18/11/2026 07:00", hrEntr: "18/11/2026 17:50", duracaoMin: 650, cpfMot: "03711368069", cpfAj1: "09074734901", cpfAj2: "", roadshow: "Padrao" },
+      { data: "2026-11-18", placa: "CRY4I06", mapa: "354909", hrSai: "18/11/2026 07:05", hrEntr: "18/11/2026 17:13", duracaoMin: 608, cpfMot: "03481259093", cpfAj1: "12287214755", cpfAj2: "06270607574", roadshow: "Padrao" },
+      { data: "2026-11-18", placa: "RYB5C77", mapa: "354907", hrSai: "18/11/2026 07:23", hrEntr: "18/11/2026 13:37", duracaoMin: 374, cpfMot: "05537486539", cpfAj1: "02899408267", cpfAj2: "02998832210", roadshow: "Rota Gradativa" },
+      { data: "2026-11-18", placa: "EJL1F66", mapa: "354904", hrSai: "18/11/2026 07:24", hrEntr: "18/11/2026 17:04", duracaoMin: 580, cpfMot: "01706927444", cpfAj1: "70388381213", cpfAj2: "", roadshow: "Padrao" },
+      { data: "2026-11-19", placa: "RYB5D07", mapa: "354942", hrSai: "19/11/2026 07:02", hrEntr: "19/11/2026 14:29", duracaoMin: 447, cpfMot: "03711368069", cpfAj1: "09074734901", cpfAj2: "", roadshow: "Rota Gradativa" },
+      { data: "2026-11-19", placa: "UGR3G18", mapa: "354938", hrSai: "19/11/2026 07:05", hrEntr: "19/11/2026 17:25", duracaoMin: 620, cpfMot: "00989092232", cpfAj1: "70388381213", cpfAj2: "", roadshow: "Padrao" },
+      { data: "2026-11-19", placa: "CRY4I06", mapa: "354957", hrSai: "19/11/2026 07:06", hrEntr: "19/11/2026 13:44", duracaoMin: 398, cpfMot: "01706927444", cpfAj1: "12287214755", cpfAj2: "06270607574", roadshow: "Padrao" },
+      { data: "2026-11-19", placa: "FFM8C61", mapa: "354963", hrSai: "19/11/2026 07:37", hrEntr: "19/11/2026 20:26", duracaoMin: 769, cpfMot: "01706927444", cpfAj1: "06270607574", cpfAj2: "12287214755", roadshow: "Rota Gradativa" },
+      { data: "2026-11-19", placa: "GDX6H46", mapa: "354937", hrSai: "19/11/2026 08:14", hrEntr: "19/11/2026 17:05", duracaoMin: 531, cpfMot: "08351639117", cpfAj1: "02998832210", cpfAj2: "", roadshow: "Padrao" },
+      { data: "2026-11-19", placa: "FRG5F86", mapa: "355009", hrSai: "19/11/2026 15:25", hrEntr: "19/11/2026 17:52", duracaoMin: 147, cpfMot: "03711368069", cpfAj1: "09074734901", cpfAj2: "", roadshow: "Padrao" },
+      { data: "2026-11-20", placa: "EKE4H76", mapa: "354936", hrSai: "20/11/2026 07:11", hrEntr: "20/11/2026 14:16", duracaoMin: 425, cpfMot: "03711368069", cpfAj1: "09074734901", cpfAj2: "", roadshow: "Padrao" },
+      { data: "2026-11-21", placa: "UEH0E87", mapa: "355045", hrSai: "21/11/2026 06:45", hrEntr: "21/11/2026 14:23", duracaoMin: 458, cpfMot: "03711368069", cpfAj1: "09074734901", cpfAj2: "", roadshow: "Padrao" },
+      { data: "2026-11-23", placa: "UGR3G18", mapa: "355093", hrSai: "23/11/2026 06:46", hrEntr: "23/11/2026 11:46", duracaoMin: 300, cpfMot: "03711368069", cpfAj1: "09074734901", cpfAj2: "", roadshow: "Padrao" },
+      { data: "2026-11-23", placa: "UFP8F26", mapa: "355074", hrSai: "23/11/2026 07:29", hrEntr: "23/11/2026 15:36", duracaoMin: 487, cpfMot: "04189225517", cpfAj1: "70388381213", cpfAj2: "02998832210", roadshow: "Padrao" },
+      { data: "2026-11-23", placa: "FNG1G36", mapa: "355075", hrSai: "23/11/2026 07:37", hrEntr: "23/11/2026 12:22", duracaoMin: 285, cpfMot: "70837341272", cpfAj1: "15150229946", cpfAj2: "", roadshow: "Padrao" },
+      { data: "2026-11-24", placa: "EKE4H76", mapa: "355146", hrSai: "24/11/2026 07:24", hrEntr: "24/11/2026 15:15", duracaoMin: 471, cpfMot: "43808085215", cpfAj1: "09074734901", cpfAj2: "", roadshow: "Padrao" },
+      { data: "2026-11-24", placa: "RYB5D07", mapa: "355165", hrSai: "24/11/2026 08:25", hrEntr: "24/11/2026 15:04", duracaoMin: 399, cpfMot: "70837341272", cpfAj1: "09325114577", cpfAj2: "", roadshow: "Rota Gradativa" },
+      { data: "2026-11-25", placa: "CRY4I06", mapa: "355211", hrSai: "25/11/2026 06:48", hrEntr: "25/11/2026 16:45", duracaoMin: 597, cpfMot: "03711368069", cpfAj1: "09074734901", cpfAj2: "", roadshow: "Padrao" },
+      { data: "2026-11-25", placa: "UEH0E87", mapa: "355197", hrSai: "25/11/2026 06:54", hrEntr: "25/11/2026 14:23", duracaoMin: 449, cpfMot: "00989092232", cpfAj1: "15150229946", cpfAj2: "06270607574", roadshow: "Padrao" },
+      { data: "2026-11-25", placa: "FNK8G41", mapa: "355183", hrSai: "25/11/2026 07:53", hrEntr: "25/11/2026 18:36", duracaoMin: 643, cpfMot: "02588961240", cpfAj1: "03747521258", cpfAj2: "02998832210", roadshow: "Padrao" },
+      { data: "2026-11-26", placa: "FFM8C61", mapa: "355259", hrSai: "26/11/2026 06:58", hrEntr: "26/11/2026 15:27", duracaoMin: 509, cpfMot: "03711368069", cpfAj1: "09074734901", cpfAj2: "02998832210", roadshow: "Padrao" },
+      { data: "2026-11-26", placa: "CUJ8A60", mapa: "355261", hrSai: "26/11/2026 07:36", hrEntr: "27/11/2026 19:28", duracaoMin: 2152, cpfMot: "70837341272", cpfAj1: "09325114577", cpfAj2: "", roadshow: "Padrao" },
+      { data: "2026-11-27", placa: "UGR3G18", mapa: "355321", hrSai: "27/11/2026 07:11", hrEntr: "27/11/2026 13:46", duracaoMin: 395, cpfMot: "03711368069", cpfAj1: "09074734901", cpfAj2: "", roadshow: "Padrao" },
+      { data: "2026-11-27", placa: "RXT2E35", mapa: "355314", hrSai: "27/11/2026 07:40", hrEntr: "27/11/2026 16:16", duracaoMin: 516, cpfMot: "04189225517", cpfAj1: "70388381213", cpfAj2: "", roadshow: "Padrao" },
+      { data: "2026-11-27", placa: "QHX8C80", mapa: "355298", hrSai: "27/11/2026 13:43", hrEntr: "27/11/2026 17:38", duracaoMin: 235, cpfMot: "05537486539", cpfAj1: "02998832210", cpfAj2: "", roadshow: "Recarga" },
+      { data: "2026-11-28", placa: "UGR3G18", mapa: "355361", hrSai: "28/11/2026 07:00", hrEntr: "28/11/2026 15:19", duracaoMin: 499, cpfMot: "03711368069", cpfAj1: "09074734901", cpfAj2: "", roadshow: "Padrao" },
+      { data: "2026-11-28", placa: "CRY4I06", mapa: "355365", hrSai: "28/11/2026 07:27", hrEntr: "28/11/2026 18:20", duracaoMin: 653, cpfMot: "04189225517", cpfAj1: "70388381213", cpfAj2: "", roadshow: "Padrao" },
+      { data: "2026-11-28", placa: "CUJ8A60", mapa: "355367", hrSai: "28/11/2026 07:45", hrEntr: "28/11/2026 17:20", duracaoMin: 575, cpfMot: "70837341272", cpfAj1: "04699255230", cpfAj2: "", roadshow: "Rota Gradativa" },
+      { data: "2026-11-30", placa: "EKE4H76", mapa: "355427", hrSai: "30/11/2026 07:06", hrEntr: "30/11/2026 16:46", duracaoMin: 580, cpfMot: "01706927444", cpfAj1: "09074734901", cpfAj2: "", roadshow: "Padrao" },
+      { data: "2026-11-30", placa: "UFP8F26", mapa: "355421", hrSai: "30/11/2026 07:37", hrEntr: "30/11/2026 16:37", duracaoMin: 540, cpfMot: "08351639117", cpfAj1: "04699255230", cpfAj2: "02706614250", roadshow: "Padrao" },
+      { data: "2026-11-30", placa: "FFM8C61", mapa: "355405", hrSai: "30/11/2026 07:44", hrEntr: "30/11/2026 18:53", duracaoMin: 669, cpfMot: "04189225517", cpfAj1: "70388381213", cpfAj2: "", roadshow: "Padrao" },
+      { data: "2026-11-30", placa: "RXT2E35", mapa: "355356", hrSai: "30/11/2026 08:03", hrEntr: "30/11/2026 19:41", duracaoMin: 698, cpfMot: "70837341272", cpfAj1: "52624081844", cpfAj2: "", roadshow: "Padrao" }
+    ];
+
+    let selectedCpf = null;
+    let charts = {};
+
+    function formatMinutes(mins) {
+      if (!mins || mins <= 0) return "00h 00m";
+      const h = Math.floor(mins / 60);
+      const m = Math.round(mins % 60);
+      return `${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m`;
+    }
+
+    function formatCpf(cpf) {
+      return cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
+    }
+
+    function formatDateBR(iso) {
+      if (!iso) return "-";
+      const [y, m, d] = iso.split("-");
+      return `${d}/${m}/${y}`;
+    }
+
+    function addBusinessDaysMonSat(isoDate, nDays) {
+      const [y, m, d] = isoDate.split("-").map(Number);
+      let dt = new Date(y, m - 1, d);
+      let added = 0;
+      while (added < nDays) {
+        dt.setDate(dt.getDate() + 1);
+        if (dt.getDay() !== 0) added++; // 0 = Domingo
+      }
+      return dt;
+    }
+
+    // Processamento das Regras de Negócio
+    function buildProcessedData() {
+      return EMPLOYEES.map(emp => {
+        const winStart = addBusinessDaysMonSat(emp.inicio, 4); // Após 3 dias úteis inicia no 4º dia útil
+        const empRoutes = ROUTES.filter(r => r.cpfMot === emp.cpf || r.cpfAj1 === emp.cpf || r.cpfAj2 === emp.cpf)
+          .map(r => {
+            const role = r.cpfMot === emp.cpf ? "Motorista" : (r.cpfAj1 === emp.cpf ? "Ajudante 1" : "Ajudante 2");
+            const isExcesso = r.duracaoMin > 600;
+            const isGradativa = r.roadshow === "Rota Gradativa";
+            return { ...r, empNome: emp.nome, empCpf: emp.cpf, role, isExcesso, isGradativa };
+          });
+
+        // Avaliar os 5 dias da trilha nas primeiras 5 rotas da janela obrigatória
+        const days = [];
+        for (let i = 0; i < 5; i++) {
+          const r = empRoutes[i];
+          if (!r) {
+            if (empRoutes.length === 0) {
+              days.push({ code: "NAO_INICIOU", label: "🔄 Não Iniciou", cls: "badge-naoiniciou", title: "Aguardando início da trilha" });
+            } else {
+              days.push({ code: "PENDENTE", label: "—", cls: "bg-gray-800 text-gray-500 border border-gray-700", title: "Dia ainda não realizado" });
+            }
+          } else {
+            r.inWindow = true;
+            if (r.isGradativa && !r.isExcesso) {
+              days.push({ code: "OK", label: "✅ OK", cls: "badge-ok", title: `${formatDateBR(r.data)} • Gradativa (${formatMinutes(r.duracaoMin)})` });
+            } else if (r.isGradativa && r.isExcesso) {
+              days.push({ code: "NOK_E", label: "NOK E", cls: "badge-noke", title: `${formatDateBR(r.data)} • Gradativa com Excesso (${formatMinutes(r.duracaoMin)})` });
+            } else if (!r.isGradativa && r.isExcesso) {
+              days.push({ code: "NOK_GE", label: "NOK G/E", cls: "badge-nokge", title: `${formatDateBR(r.data)} • Rota ${r.roadshow} em dia de Gradativa + Excesso (${formatMinutes(r.duracaoMin)})` });
+            } else {
+              days.push({ code: "DESVIO", label: "❌", cls: "badge-desvio", title: `${formatDateBR(r.data)} • Rota Normal (${r.roadshow}) em Dia de Gradativa` });
+            }
+          }
+        }
+
+        // Classificar resultado em cada rota do histórico
+        empRoutes.forEach(r => {
+          if (r.inWindow) {
+            if (r.isGradativa && !r.isExcesso) r.resultado = { label: "✅ OK", cls: "badge-ok", type: "OK" };
+            else if (r.isGradativa && r.isExcesso) r.resultado = { label: "NOK E", cls: "badge-noke", type: "NOK_E" };
+            else if (!r.isGradativa && r.isExcesso) r.resultado = { label: "NOK G/E", cls: "badge-nokge", type: "NOK_GE" };
+            else r.resultado = { label: "❌ Desvio Gradativa", cls: "badge-desvio", type: "DESVIO" };
+          } else {
+            if (r.isExcesso) r.resultado = { label: "NOK E", cls: "badge-noke", type: "NOK_E" };
+            else r.resultado = { label: "✅ OK", cls: "badge-ok", type: "OK" };
+          }
+        });
+
+        let statusTrilha = "Não Iniciou";
+        let statusBadge = "badge-naoiniciou";
+        let statusIcon = "🔄";
+
+        const hasDesvio = days.some(d => d.code === "DESVIO" || d.code === "NOK_GE");
+        const completed5 = days.every(d => d.code === "OK" || d.code === "NOK_E");
+
+        if (empRoutes.length === 0) {
+          statusTrilha = "Não Iniciou";
+          statusBadge = "badge-naoiniciou";
+          statusIcon = "🔄";
+        } else if (hasDesvio) {
+          statusTrilha = "Desvio";
+          statusBadge = "badge-desvio";
+          statusIcon = "❌";
+        } else if (completed5) {
+          statusTrilha = "Concluiu";
+          statusBadge = "badge-ok";
+          statusIcon = "✅";
+        } else {
+          statusTrilha = "Desvio";
+          statusBadge = "badge-desvio";
+          statusIcon = "❌";
+        }
+
+        const totalRotas = empRoutes.length;
+        const totalMin = empRoutes.reduce((acc, r) => acc + r.duracaoMin, 0);
+        const avgMin = totalRotas ? totalMin / totalRotas : 0;
+        const maxMin = totalRotas ? Math.max(...empRoutes.map(r => r.duracaoMin)) : 0;
+        const excessosCount = empRoutes.filter(r => r.isExcesso).length;
+        const nokGeCount = empRoutes.filter(r => r.resultado.type === "NOK_GE").length;
+        const okDays = days.filter(d => d.code === "OK").length;
+        const conformidadePct = totalRotas === 0 ? 0 : Math.round((okDays / 5) * 100);
+
+        return {
+          ...emp,
+          winStartStr: winStart.toISOString().slice(0, 10),
+          routes: empRoutes,
+          days,
+          statusTrilha,
+          statusBadge,
+          statusIcon,
+          totalRotas,
+          avgMin,
+          maxMin,
+          excessosCount,
+          nokGeCount,
+          conformidadePct
+        };
+      });
+    }
+
+    const ALL_DATA = buildProcessedData();
+
+    // Popular filtro de datas de admissão
+    (function populateAdmissaoFilter() {
+      const sel = document.getElementById("fAdmissao");
+      const dates = [...new Set(ALL_DATA.map(e => e.inicio))].sort();
+      dates.forEach(d => {
+        const opt = document.createElement("option");
+        opt.value = d;
+        opt.textContent = formatDateBR(d);
+        sel.appendChild(opt);
+      });
+    })();
+
+    function getFilteredEmployees() {
+      const fNome = document.getElementById("fNome").value.trim().toLowerCase();
+      const fCpf = document.getElementById("fCpf").value.replace(/\D/g, "");
+      const fAdmissao = document.getElementById("fAdmissao").value;
+      const fMes = document.getElementById("fMes").value;
+      const fStatusTrilha = document.getElementById("fStatusTrilha").value;
+      const fStatusJornada = document.getElementById("fStatusJornada").value;
+      const fRoadshow = document.getElementById("fRoadshow").value;
+
+      return ALL_DATA.filter(emp => {
+        if (fNome && !emp.nome.toLowerCase().includes(fNome)) return false;
+        if (fCpf && !emp.cpf.includes(fCpf)) return false;
+        if (fAdmissao && emp.inicio !== fAdmissao) return false;
+        if (fStatusTrilha && emp.statusTrilha !== fStatusTrilha) return false;
+        if (fStatusJornada === "COM_EXCESSO" && emp.excessosCount === 0) return false;
+        if (fStatusJornada === "SEM_EXCESSO" && emp.excessosCount > 0) return false;
+        if (fStatusJornada === "NOK_GE" && emp.nokGeCount === 0) return false;
+        if (fMes && emp.routes.length > 0 && !emp.routes.some(r => r.data.startsWith(fMes))) return false;
+        if (fRoadshow && !emp.routes.some(r => r.roadshow === fRoadshow)) return false;
+        return true;
+      });
+    }
+
+    function selectEmployee(cpf) {
+      selectedCpf = (selectedCpf === cpf) ? null : cpf;
+      document.getElementById("btnResetSelection").classList.toggle("hidden", !selectedCpf);
+      applyFilters();
+    }
+
+    function clearSelection() {
+      selectedCpf = null;
+      document.getElementById("btnResetSelection").classList.add("hidden");
+      applyFilters();
+    }
+
+    function resetAllFilters() {
+      document.getElementById("fNome").value = "";
+      document.getElementById("fCpf").value = "";
+      document.getElementById("fAdmissao").value = "";
+      document.getElementById("fMes").value = "";
+      document.getElementById("fStatusTrilha").value = "";
+      document.getElementById("fStatusJornada").value = "";
+      document.getElementById("fRoadshow").value = "";
+      clearSelection();
+    }
+
+    function applyFilters() {
+      const filteredEmps = getFilteredEmployees();
+      const activeScope = selectedCpf ? filteredEmps.filter(e => e.cpf === selectedCpf) : filteredEmps;
+      const fRoadshow = document.getElementById("fRoadshow").value;
+      const fMes = document.getElementById("fMes").value;
+
+      let scopedRoutes = activeScope.flatMap(e => e.routes);
+      if (fRoadshow) scopedRoutes = scopedRoutes.filter(r => r.roadshow === fRoadshow);
+      if (fMes) scopedRoutes = scopedRoutes.filter(r => r.data.startsWith(fMes));
+
+      renderKPIs(activeScope, scopedRoutes);
+      renderMainTable(filteredEmps);
+      renderDetailPanel(activeScope);
+      renderHistoryTable(scopedRoutes);
+      renderCharts(filteredEmps);
+    }
+
+    function renderKPIs(emps, routes) {
+      const total = emps.length;
+      const concluidos = emps.filter(e => e.statusTrilha === "Concluiu").length;
+      const naoIniciaram = emps.filter(e => e.statusTrilha === "Não Iniciou").length;
+      const desvios = emps.filter(e => e.statusTrilha === "Desvio").length;
+      const excessos = routes.filter(r => r.isExcesso).length;
+      const nokGe = routes.filter(r => r.resultado.type === "NOK_GE").length;
+      const avgMin = routes.length ? routes.reduce((a, r) => a + r.duracaoMin, 0) / routes.length : 0;
+      const conformidade = total ? ((concluidos / total) * 100).toFixed(1) : "0.0";
+
+      const cards = [
+        { title: "👥 Novatos Ativos", val: total, sub: "Colaboradores monitorados", accent: "border-l-4 border-l-gray-400" },
+        { title: "✅ Concluíram a Trilha", val: concluidos, sub: "5/5 Gradativas sem desvio", accent: "border-l-4 border-l-[#28A745]" },
+        { title: "🔄 Não Iniciaram", val: naoIniciaram, sub: "Em período inicial", accent: "border-l-4 border-l-[#0D6EFD]" },
+        { title: "❌ Desvios de Gradativa", val: desvios, sub: "Rota normal na janela", accent: "border-l-4 border-l-[#DC3545]" },
+        { title: "⏰ Excessos de Jornada", val: excessos, sub: "Rotas > 10h00", accent: "border-l-4 border-l-[#FD7E14]" },
+        { title: "🚨 NOK G/E", val: nokGe, sub: "Falha Gradativa + >10h", accent: "border-l-4 border-l-red-800" },
+        { title: "📈 Tempo Médio em Rota", val: formatMinutes(avgMin), sub: `${routes.length} rotas analisadas`, accent: "border-l-4 border-l-cyan-500" },
+        { title: "🎯 Índice Conformidade", val: `${conformidade}%`, sub: "Conformes / Total", accent: "border-l-4 border-l-emerald-400" }
+      ];
+
+      document.getElementById("kpiContainer").innerHTML = cards.map(c => `
+        <div class="kpi-card rounded-lg p-3 ${c.accent}">
+          <div class="text-[11px] font-medium text-gray-300 truncate">${c.title}</div>
+          <div class="text-xl font-bold text-white mt-1">${c.val}</div>
+          <div class="text-[10px] text-gray-400 mt-0.5 truncate">${c.sub}</div>
+        </div>
+      `).join("");
+    }
+
+    function renderMainTable(emps) {
+      const tbody = document.getElementById("mainTableBody");
+      if (!emps.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-gray-400">Nenhum colaborador encontrado para os filtros aplicados.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = emps.map(emp => {
+        const isSelected = selectedCpf === emp.cpf;
+        return `
+          <tr onclick="selectEmployee('${emp.cpf}')" class="cursor-pointer hover:bg-gray-700/40 transition ${isSelected ? 'row-selected' : ''}">
+            <td class="py-2.5 px-3">
+              <div class="font-semibold text-white">${emp.nome}</div>
+              <div class="text-[10px] text-gray-400 font-mono">CPF: ${formatCpf(emp.cpf)} • Matr: ${emp.matricula}</div>
+            </td>
+            <td class="py-2.5 px-2 text-center font-mono text-gray-300">${formatDateBR(emp.inicio)}</td>
+            ${emp.days.map(d => `
+              <td class="py-2.5 px-1.5 text-center" title="${d.title}">
+                <span class="inline-block px-2 py-0.5 rounded text-[10px] font-semibold whitespace-nowrap ${d.cls}">${d.label}</span>
+              </td>
+            `).join("")}
+            <td class="py-2.5 px-3 text-center">
+              <span class="inline-block px-2.5 py-0.5 rounded text-[11px] font-semibold whitespace-nowrap ${emp.statusBadge}">${emp.statusIcon} ${emp.statusTrilha}</span>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderDetailPanel(scope) {
+      const container = document.getElementById("detailContent");
+      const badge = document.getElementById("detailBadge");
+
+      if (selectedCpf && scope.length === 1) {
+        const emp = scope[0];
+        badge.textContent = "Individual";
+        badge.className = `text-[11px] px-2 py-0.5 rounded font-semibold ${emp.statusBadge}`;
+        container.innerHTML = `
+          <div class="bg-[#1E2226] p-3 rounded border border-gray-700">
+            <div class="text-[11px] text-gray-400">Colaborador</div>
+            <div class="font-bold text-sm text-white mt-0.5">${emp.nome}</div>
+            <div class="text-xs text-gray-400 font-mono mt-1">CPF: ${formatCpf(emp.cpf)}</div>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="bg-[#1E2226] p-2.5 rounded border border-gray-700">
+              <div class="text-[10px] text-gray-400">Data Inicial</div>
+              <div class="font-semibold text-white mt-0.5">${formatDateBR(emp.inicio)}</div>
+            </div>
+            <div class="bg-[#1E2226] p-2.5 rounded border border-gray-700">
+              <div class="text-[10px] text-gray-400">Status da Trilha</div>
+              <div class="font-semibold text-white mt-0.5">${emp.statusIcon} ${emp.statusTrilha}</div>
+            </div>
+            <div class="bg-[#1E2226] p-2.5 rounded border border-gray-700">
+              <div class="text-[10px] text-gray-400">Qtd. de Rotas</div>
+              <div class="font-semibold text-white mt-0.5">${emp.totalRotas} rotas</div>
+            </div>
+            <div class="bg-[#1E2226] p-2.5 rounded border border-gray-700">
+              <div class="text-[10px] text-gray-400">Qtd. Excessos (&gt;10h)</div>
+              <div class="font-semibold ${emp.excessosCount > 0 ? 'text-orange-400' : 'text-emerald-400'} mt-0.5">${emp.excessosCount} ocorrências</div>
+            </div>
+            <div class="bg-[#1E2226] p-2.5 rounded border border-gray-700">
+              <div class="text-[10px] text-gray-400">Tempo Médio em Rota</div>
+              <div class="font-semibold text-white mt-0.5">${formatMinutes(emp.avgMin)}</div>
+            </div>
+            <div class="bg-[#1E2226] p-2.5 rounded border border-gray-700">
+              <div class="text-[10px] text-gray-400">Tempo Máximo em Rota</div>
+              <div class="font-semibold ${emp.maxMin > 600 ? 'text-red-400' : 'text-white'} mt-0.5">${formatMinutes(emp.maxMin)}</div>
+            </div>
+          </div>
+          <div class="bg-[#1E2226] p-3 rounded border border-gray-700">
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-gray-400">Conformidade na Janela (5 dias)</span>
+              <span class="font-bold text-white">${emp.conformidadePct}%</span>
+            </div>
+            <div class="w-full bg-gray-700 rounded-full h-2">
+              <div class="h-2 rounded-full ${emp.conformidadePct === 100 ? 'bg-[#28A745]' : 'bg-[#FD7E14]'}" style="width: ${emp.conformidadePct}%"></div>
+            </div>
+          </div>
+        `;
+      } else {
+        badge.textContent = "Consolidado";
+        badge.className = "text-[11px] px-2 py-0.5 rounded font-medium bg-blue-600/20 text-blue-400 border border-blue-500";
+        const allRoutes = scope.flatMap(e => e.routes);
+        const maxRoute = allRoutes.reduce((max, r) => r.duracaoMin > max.duracaoMin ? r : max, { duracaoMin: 0, empNome: "-" });
+        container.innerHTML = `
+          <div class="bg-[#1E2226] p-3 rounded border border-gray-700">
+            <div class="text-[11px] text-gray-400">Modo de Visualização</div>
+            <div class="font-bold text-sm text-white mt-0.5">Consolidado da Operação (${scope.length} novatos)</div>
+            <div class="text-[11px] text-gray-400 mt-1">Selecione qualquer linha na tabela ao lado para inspecionar CPF, jornada máxima e conformidade individual.</div>
+          </div>
+          <div class="bg-[#1E2226] p-3 rounded border border-red-900/60">
+            <div class="text-[10px] uppercase tracking-wider text-red-400 font-semibold">Maior Alerta de Jornada</div>
+            <div class="font-semibold text-white mt-1">${maxRoute.empNome}</div>
+            <div class="text-xs text-gray-300 mt-0.5">Pico registrado: <span class="text-orange-400 font-bold">${formatMinutes(maxRoute.duracaoMin)}</span> (Mapa ${maxRoute.mapa || '-'})</div>
+          </div>
+        `;
+      }
+    }
+
+    function renderHistoryTable(routes) {
+      const tbody = document.getElementById("historyTableBody");
+      document.getElementById("historyCount").textContent = `${routes.length} rotas`;
+      document.getElementById("historyTitle").textContent = selectedCpf
+        ? `HISTÓRICO DE ROTAS — ${routes[0]?.empNome || "COLABORADOR SELECIONADO"}`
+        : "HISTÓRICO DETALHADO DE ROTAS (TODOS OS FILTRADOS)";
+
+      if (!routes.length) {
+        tbody.innerHTML = `<tr><td colspan="10" class="py-6 text-center text-gray-400">Nenhuma rota operacional registrada para este filtro/colaborador.</td></tr>`;
+        return;
+      }
+
+      const sorted = [...routes].sort((a, b) => b.data.localeCompare(a.data));
+      tbody.innerHTML = sorted.map(r => `
+        <tr class="hover:bg-gray-700/30">
+          <td class="py-2 px-3 font-mono text-gray-300">${formatDateBR(r.data)}</td>
+          <td class="py-2 px-3 font-medium text-white">${r.empNome}</td>
+          <td class="py-2 px-2 text-gray-400">${r.role}</td>
+          <td class="py-2 px-2 font-mono text-gray-200">${r.placa}</td>
+          <td class="py-2 px-2 font-mono text-gray-300">${r.mapa}</td>
+          <td class="py-2 px-2 font-mono text-gray-300">${r.hrSai}</td>
+          <td class="py-2 px-2 font-mono text-gray-300">${r.hrEntr}</td>
+          <td class="py-2 px-2 text-right font-mono font-semibold ${r.isExcesso ? 'text-orange-400' : 'text-gray-200'}">${formatMinutes(r.duracaoMin)}</td>
+          <td class="py-2 px-3">
+            <span class="px-2 py-0.5 rounded text-[10px] ${r.isGradativa ? 'bg-emerald-950 text-emerald-300 border border-emerald-700' : 'bg-gray-800 text-gray-300 border border-gray-600'}">
+              ${r.roadshow}
+            </span>
+          </td>
+          <td class="py-2 px-3 text-center">
+            <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${r.resultado.cls}">${r.resultado.label}</span>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function renderCharts(emps) {
+      // 1. Donut Status das Gradativas
+      const cConcluido = emps.filter(e => e.statusTrilha === "Concluiu").length;
+      const cDesvio = emps.filter(e => e.statusTrilha === "Desvio").length;
+      const cNaoIniciado = emps.filter(e => e.statusTrilha === "Não Iniciou").length;
+
+      if (charts.donut) charts.donut.destroy();
+      charts.donut = new Chart(document.getElementById("chartDonut"), {
+        type: "doughnut",
+        data: {
+          labels: ["✅ Concluído", "❌ Desvio", "🔄 Não Iniciado"],
+          datasets: [{
+            data: [cConcluido, cDesvio, cNaoIniciado],
+            backgroundColor: ["#28A745", "#DC3545", "#0D6EFD"],
+            borderColor: "#282C31",
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: "bottom", labels: { color: "#E5E7EB", font: { size: 11 } } } }
+        }
+      });
+
+      // 2. Top 10 Excessos de Jornada
+      const topExcess = [...emps]
+        .filter(e => e.excessosCount > 0)
+        .sort((a, b) => b.excessosCount - a.excessosCount)
+        .slice(0, 10);
+
+      if (charts.bar) charts.bar.destroy();
+      charts.bar = new Chart(document.getElementById("chartBar"), {
+        type: "bar",
+        data: {
+          labels: topExcess.map(e => e.nome.split(" ").slice(0, 2).join(" ")),
+          datasets: [{
+            label: "Ocorrências > 10h",
+            data: topExcess.map(e => e.excessosCount),
+            backgroundColor: "#FD7E14",
+            borderRadius: 4
+          }]
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: "#9CA3AF", stepSize: 1 }, grid: { color: "#374151" } },
+            y: { ticks: { color: "#E5E7EB", font: { size: 11 } }, grid: { display: false } }
+          }
+        }
+      });
+
+      // 3. Evolução dos Novatos por Período (Coortes de Admissão)
+      const periods = ["Out/2026 (Sem 4)", "Nov/2026 (Sem 2)", "Nov/2026 (Sem 4)"];
+      const admitidos = [
+        emps.filter(e => e.inicio <= "2026-10-31").length,
+        emps.filter(e => e.inicio >= "2026-11-01" && e.inicio <= "2026-11-15").length,
+        emps.filter(e => e.inicio >= "2026-11-16").length
+      ];
+      const concluidos = [
+        emps.filter(e => e.inicio <= "2026-10-31" && e.statusTrilha === "Concluiu").length,
+        emps.filter(e => e.inicio >= "2026-11-01" && e.inicio <= "2026-11-15" && e.statusTrilha === "Concluiu").length,
+        emps.filter(e => e.inicio >= "2026-11-16" && e.statusTrilha === "Concluiu").length
+      ];
+      const pendentes = [
+        emps.filter(e => e.inicio <= "2026-10-31" && e.statusTrilha !== "Concluiu").length,
+        emps.filter(e => e.inicio >= "2026-11-01" && e.inicio <= "2026-11-15" && e.statusTrilha !== "Concluiu").length,
+        emps.filter(e => e.inicio >= "2026-11-16" && e.statusTrilha !== "Concluiu").length
+      ];
+
+      if (charts.line) charts.line.destroy();
+      charts.line = new Chart(document.getElementById("chartLine"), {
+        type: "line",
+        data: {
+          labels: periods,
+          datasets: [
+            { label: "Novatos Admitidos", data: admitidos, borderColor: "#0D6EFD", backgroundColor: "#0D6EFD", tension: 0.3 },
+            { label: "Novatos Concluídos", data: concluidos, borderColor: "#28A745", backgroundColor: "#28A745", tension: 0.3 },
+            { label: "Novatos Pendentes/Desvio", data: pendentes, borderColor: "#DC3545", backgroundColor: "#DC3545", tension: 0.3 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: "bottom", labels: { color: "#E5E7EB", font: { size: 10 } } } },
+          scales: {
+            x: { ticks: { color: "#9CA3AF", font: { size: 10 } }, grid: { color: "#374151" } },
+            y: { ticks: { color: "#9CA3AF", stepSize: 1 }, grid: { color: "#374151" }, beginAtZero: true }
+          }
+        }
+      });
+    }
+
+    // Inicializar dashboard
+    applyFilters();
+  </script>
+</body>
+</html>
